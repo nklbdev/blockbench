@@ -354,6 +354,8 @@ import { TransformerModule } from "./transform_modules";
 
 			let pickerCylinderGeo = new THREE.CylinderGeometry( 0.2, 0, 1, 4, 1, false );
 
+			let plane_handles = createPlaneHandles();
+
 			var lineXGeometry = new THREE.BufferGeometry();
 			lineXGeometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, 0,  1, 0, 0 ], 3 ) );
 			lineXGeometry.name = 'gizmo_x'
@@ -378,7 +380,8 @@ import { TransformerModule } from "./transform_modules";
 				Z: [
 					[ new THREE.Mesh( arrowGeometry, new GizmoMaterial( { color: gizmo_colors.b } ) ), [ 0, 0, 1 ], [ Math.PI / 2, 0, 0 ] ],
 					[ new THREE.Line( lineZGeometry, new GizmoLineMaterial( { color: gizmo_colors.b } ) ) ]
-				]
+				],
+				...plane_handles.handles
 			};
 
 			this.pickerGizmos = {
@@ -390,7 +393,8 @@ import { TransformerModule } from "./transform_modules";
 				],
 				Z: [
 					[ new THREE.Mesh( pickerCylinderGeo, pickerMaterial ), [ 0, 0, 0.6 ], [ Math.PI / 2, 0, 0 ] ]
-				]
+				],
+				...plane_handles.pickers
 			};
 
 			this.setActivePlane = function ( axis, eye ) {
@@ -412,9 +416,23 @@ import { TransformerModule } from "./transform_modules";
 					this.activePlane = this.planes[ "XZ" ];
 					if ( Math.abs( eye.x ) > Math.abs( eye.y ) ) this.activePlane = this.planes[ "YZ" ];
 				}
+
+				if ( axis === "XY" || axis === "YZ" || axis === "XZ" ) {
+					this.activePlane = this.planes[ axis ];
+				}
 			};
 
 			this.init();
+		}
+		update(rotation, eye) {
+			super.update(rotation, eye);
+			// Only the move tool in edit mode can move along two axes so far
+			let available = TransformerModule.active?.id === 'edit' && Toolbox.selected.id === 'move_tool';
+			for (let group of [this.handles, this.pickers]) {
+				for (let child of group.children) {
+					if (child.name === 'XY' || child.name === 'YZ' || child.name === 'XZ') child.visible = available;
+				}
+			}
 		}
 	};
 
@@ -1281,7 +1299,7 @@ import { TransformerModule } from "./transform_modules";
 				if ( !scope.visible || ( event.button !== undefined && event.button !== 0 ) ) return;
 
 				var pointer = event.changedTouches ? event.changedTouches[ 0 ] : event;
-				var intersect = intersectObjects( pointer, _gizmo[ _mode ].pickers.children ) || SplineGizmos.interesct(pointer, intersectObjects);
+				var intersect = intersectObjects( pointer, getVisiblePickers() ) || SplineGizmos.interesct(pointer, intersectObjects);
 
 				if (_dragging === true) return;
 				scope.hoverAxis = null;
@@ -1309,7 +1327,7 @@ import { TransformerModule } from "./transform_modules";
 				var pointer = event.changedTouches ? event.changedTouches[ 0 ] : event;
 				if ( pointer.button === 0 || pointer.button === undefined ) {
 
-					var intersect = intersectObjects( pointer, _gizmo[ _mode ].pickers.children ) || SplineGizmos.interesct(pointer, intersectObjects);
+					var intersect = intersectObjects( pointer, getVisiblePickers() ) || SplineGizmos.interesct(pointer, intersectObjects);
 					if ( intersect ) {
 						scope.was_clicked = true;
 						if ( scope.axis == "C1" || scope.axis == "C2" || scope.axis == "J" ) {
@@ -1353,6 +1371,9 @@ import { TransformerModule } from "./transform_modules";
 
 						if (Toolbox.selected.id === 'resize_tool' || Toolbox.selected.id === 'stretch_tool') {
 							scope.direction = scope.axis.substr(0, 1) !== 'N'
+						} else {
+							// Left over from scaling, a false direction would swap the axes of a plane handle
+							scope.direction = true;
 						}
 
 						if ( planeIntersect ) {
@@ -1493,6 +1514,10 @@ import { TransformerModule } from "./transform_modules";
 				} else {
 					onPointerHover( event );
 				}
+			}
+			// Pickers have an invisible material; the hidden ones are not visible themselves
+			function getVisiblePickers() {
+				return _gizmo[ _mode ].pickers.children.filter(picker => picker.visible);
 			}
 			function intersectObjects( pointer, objects ) {
 
