@@ -10,7 +10,8 @@ interface TransformContextMove extends TransformContext {
 	rotate_normal: THREE.Vector3
 	direction: 1 | -1
 	angle?: number
-	value?: number
+	/** A pair of values when dragging a plane handle (first axis, second axis), if the module supports it */
+	value?: number | [number, number]
 }
 interface TransformContextEnd extends TransformContext {
 	has_changed: boolean
@@ -24,7 +25,7 @@ export interface TransformerModuleOptions {
 
 	updateGizmo: (this: TransformerModule) => void
 	onPointerDown?: (this: TransformerModule, context: TransformContext) => void
-	calculateOffset: (this: TransformerModule, context: TransformContextMove) => number
+	calculateOffset: (this: TransformerModule, context: TransformContextMove) => number | [number, number]
 	onStart?: (this: TransformerModule, context: TransformContextMove) => void
 	onMove?: (this: TransformerModule, context: TransformContextMove) => void
 	onEnd?: (this: TransformerModule, context: TransformContextEnd) => void
@@ -32,14 +33,19 @@ export interface TransformerModuleOptions {
 }
 export interface TransformerModule extends TransformerModuleOptions {}
 
+function sameTransformValue(a: number | [number, number], b: number | [number, number]): boolean {
+	if (a instanceof Array && b instanceof Array) return a[0] == b[0] && a[1] == b[1];
+	return a == b;
+}
+
 export class TransformerModule implements TransformerModuleOptions {
 	id: string
 	priority: number
 	condition: any
 	use_condition: any
 
-	previous_value: number | null
-	initial_value: number | null
+	previous_value: number | [number, number] | null
+	initial_value: number | [number, number] | null
 	has_changed: boolean
 
 	constructor(id: string, options: TransformerModuleOptions) {
@@ -76,7 +82,7 @@ export class TransformerModule implements TransformerModuleOptions {
 		if (this.previous_value == null) this.previous_value = value;
 		if (this.initial_value == null) this.initial_value = value;
 
-		if (value != this.previous_value) {
+		if (!sameTransformValue(value, this.previous_value)) {
 			context.value = value;
 			if (!this.has_changed && this.onStart) {
 				this.onStart(context)

@@ -2,7 +2,11 @@ import { TransformerModule } from "./transform_modules";
 import { getPivotObjects, getRotationObjects, getSelectedMovingElements, moveElementsInSpace } from "../transform";
 
 function displayDistance(number) {
-	Blockbench.setCursorTooltip(trimFloatNumber(number));
+	if (number instanceof Array) {
+		Blockbench.setCursorTooltip(number.map(n => trimFloatNumber(n)).join(', '));
+	} else {
+		Blockbench.setCursorTooltip(trimFloatNumber(number));
+	}
 }
 
 export function getEditTransformSpace() {
@@ -197,6 +201,10 @@ new TransformerModule('edit', {
 		if (tool_id === 'move_tool') {
 
 			var snap_factor = canvasGridSize(event.shiftKey || Pressing.overrides.shift, event.ctrlOrCmd || Pressing.overrides.ctrl)
+			// Plane handle: a value per axis, each snapped on its own
+			if (second_axis) {
+				return [axis, second_axis].map(a => Math.round( point[a] / snap_factor ) * snap_factor);
+			}
 			return Math.round( point[axis] / snap_factor ) * snap_factor;
 			
 		} else if (tool_id === 'resize_tool') {
@@ -288,23 +296,38 @@ new TransformerModule('edit', {
 	onMove(context) {
 		let {axis, axis_number, value, second_axis, second_axis_number} = context;
 		let tool_id = Toolbox.selected.id;
-		var difference = value - (this.previous_value||0)
+		// Two values come only from plane handles, which only the move tool shows
+		var difference = value instanceof Array ? 0 : value - (this.previous_value||0)
 		
 		if (tool_id === 'move_tool') {
+			// Moves along one axis, or along two for a plane handle: [axis number, difference]
+			let moves = [];
+			if (value instanceof Array) {
+				let previous = this.previous_value instanceof Array ? this.previous_value : [0, 0];
+				moves.push([axis_number, value[0] - previous[0]], [second_axis_number, value[1] - previous[1]]);
+			} else {
+				moves.push([axis_number, difference]);
+			}
+			moves = moves.filter(([, difference]) => difference);
+
 			var overlapping = false
 			if (Format.cube_size_limiter && !settings.deactivate_size_limit.value) {
 				Cube.selected.forEach(function(obj) {
 					let from = obj.from.slice();
 					let to = obj.to.slice();
-					from[axis_number] += difference;
-					to[axis_number] += difference;
+					for (let [number, difference] of moves) {
+						from[number] += difference;
+						to[number] += difference;
+					}
 					overlapping = overlapping || Format.cube_size_limiter.test(obj, {from, to});
 				})
 			}
 			if (!overlapping) {
 				displayDistance(value);
 
-				moveElementsInSpace(difference, axis_number)
+				for (let [number, difference] of moves) {
+					moveElementsInSpace(difference, number)
+				}
 
 				updateSelection()
 			}
