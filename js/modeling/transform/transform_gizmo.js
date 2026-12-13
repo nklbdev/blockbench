@@ -165,6 +165,30 @@ import { TransformerModule } from "./transform_modules";
 
 	var pickerMaterial = new GizmoMaterial( { visible: false, transparent: false, side: THREE.DoubleSide } );
 
+	/**
+	 * Half transparent squares between the axes of a gizmo, to drag along two axes at once,
+	 * colored by the axis they do not affect. Returns the handle and picker entries for the gizmo maps.
+	 */
+	function createPlaneHandles() {
+		let size = 0.3;
+		let offset = 0.3;
+		let geometry = new THREE.PlaneGeometry( size, size );
+		// Pickers as big as the squares: the squares stand close, a bigger picker would take over the neighbors
+		let picker_geometry = new THREE.PlaneGeometry( size, size );
+		let planes = {
+			YZ: [ gizmo_colors.r, [ 0, offset, offset ], [ 0, Math.PI / 2, 0 ] ],
+			XZ: [ gizmo_colors.g, [ offset, 0, offset ], [ - Math.PI / 2, 0, 0 ] ],
+			XY: [ gizmo_colors.b, [ offset, offset, 0 ], [ 0, 0, 0 ] ],
+		};
+		let handles = {}, pickers = {};
+		for (let name in planes) {
+			let [color, position, rotation] = planes[name];
+			handles[name] = [[ new THREE.Mesh( geometry, new GizmoMaterial( { color, side: THREE.DoubleSide, opacity: 0.5 } ) ), position, rotation ]];
+			pickers[name] = [[ new THREE.Mesh( picker_geometry, pickerMaterial ), position, rotation ]];
+		}
+		return {handles, pickers};
+	}
+
 	THREE.TransformGizmo = class extends THREE.Object3D {
 		constructor() {
 
@@ -410,10 +434,7 @@ import { TransformerModule } from "./transform_modules";
 			var lineZGeometry = new THREE.BufferGeometry();
 			lineZGeometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, 0,  0, 0, 1 ], 3 ) );
 
-			let planeGeo = new THREE.PlaneGeometry( 0.3, 0.3 );
-			let planePickerGeo = new THREE.PlaneGeometry( 0.4, 0.4 );
-
-			let plane_offset = 0.3;
+			let plane_handles = createPlaneHandles();
 			
 			var CircleGeometry = function ( radius, facing, arc ) {
 
@@ -457,15 +478,7 @@ import { TransformerModule } from "./transform_modules";
 					[ new THREE.Mesh( arrowGeometry, new GizmoMaterial( { color: gizmo_colors.b } ) ), [ 0, 0, -1 ], [ Math.PI / 2, 0, 0 ] ],
 					[ new THREE.Line( lineZGeometry, new GizmoLineMaterial( { color: gizmo_colors.b } ) ), [ 0, 0, -1 ] ]
 				],
-				YZ: [
-					[ new THREE.Mesh( planeGeo, new GizmoMaterial( { color: gizmo_colors.r, side: THREE.DoubleSide, opacity: 0.5 } ) ), [ 0, plane_offset, plane_offset ], [ 0, Math.PI / 2, 0 ] ],
-				],
-				XZ: [
-					[ new THREE.Mesh( planeGeo, new GizmoMaterial( { color: gizmo_colors.g, side: THREE.DoubleSide, opacity: 0.5 } ) ), [ plane_offset, 0, plane_offset ], [ - Math.PI / 2, 0, 0 ] ],
-				],
-				XY: [
-					[ new THREE.Mesh( planeGeo, new GizmoMaterial( { color: gizmo_colors.b, side: THREE.DoubleSide, opacity: 0.5 } ) ), [ plane_offset, plane_offset, 0 ] ],
-				],
+				...plane_handles.handles,
 				E: [
 					[ new THREE.Line( new CircleGeometry( 0.13, 'z', 1 ), new GizmoLineMaterial( { color: gizmo_colors.outline } ) ) ]
 				],
@@ -490,15 +503,7 @@ import { TransformerModule } from "./transform_modules";
 					[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 1, 4, 1, false ), pickerMaterial ), [ 0, 0, 0.6 ], [ Math.PI / 2, 0, 0 ] ],
 					[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 1, 4, 1, false ), pickerMaterial ), [ 0, 0, -0.6 ], [ - Math.PI / 2, 0, 0 ] ]
 				],
-				XY: [
-					[ new THREE.Mesh( planePickerGeo, pickerMaterial ), [ plane_offset, plane_offset, 0 ] ]
-				],
-				YZ: [
-					[ new THREE.Mesh( planePickerGeo, pickerMaterial ), [ 0, plane_offset, plane_offset ], [ 0, Math.PI / 2, 0 ] ]
-				],
-				XZ: [
-					[ new THREE.Mesh( planePickerGeo, pickerMaterial ), [ plane_offset, 0, plane_offset ], [ - Math.PI / 2, 0, 0 ] ]
-				],
+				...plane_handles.pickers,
 				E: [[ new THREE.Mesh( new THREE.SphereGeometry( 0.2, 0.12, 2, 24 ), pickerMaterial ) ]],
 			};
 			this.pickerGizmos.X[1][0].name = 'NX'
