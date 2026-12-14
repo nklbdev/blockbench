@@ -247,6 +247,10 @@ new TransformerModule('edit', {
 		} else if (tool_id === 'pivot_tool') {
 
 			var snap_factor = canvasGridSize(event.shiftKey || Pressing.overrides.shift, event.ctrlOrCmd || Pressing.overrides.ctrl)
+			// Plane handle: a value per axis, each snapped on its own, like for the move tool
+			if (second_axis) {
+				return [axis, second_axis].map(a => Math.round( point[a] / snap_factor ) * snap_factor);
+			}
 			return Math.round( point[axis] / snap_factor ) * snap_factor;
 		}
 
@@ -300,7 +304,7 @@ new TransformerModule('edit', {
 	onMove(context) {
 		let {axis, axis_number, value, second_axis, second_axis_number} = context;
 		let tool_id = Toolbox.selected.id;
-		// Two values come only from plane handles of the move and resize tools
+		// Two values come only from plane handles of the move, resize and pivot tools
 		var difference = value instanceof Array ? 0 : value - (this.previous_value||0)
 		
 		if (tool_id === 'move_tool') {
@@ -395,24 +399,36 @@ new TransformerModule('edit', {
 			var origin = Transformer.rotation_object.origin.slice()
 			let transform_space = getEditTransformSpace();
 
-			if (transform_space == 0) {
-				let vec = new THREE.Vector3();
-				var rotation = new THREE.Quaternion();
-				vec[axis] = difference;
-				Transformer.rotation_object.mesh.parent.getWorldQuaternion(rotation);
-				vec.applyQuaternion(rotation.invert());
-				origin.V3_add(vec.x, vec.y, vec.z);
-
-			} else if (transform_space == 2) {
-				let vec = new THREE.Vector3();
-				var rotation = new THREE.Quaternion();
-				rotation.copy(Transformer.rotation_object.mesh.quaternion);
-				vec[axis] = difference;
-				vec.applyQuaternion(rotation);
-				origin.V3_add(vec.x, vec.y, vec.z);
-
+			// Moves along one axis, or along two for a plane handle: [axis, axis number, difference]
+			let moves = [];
+			if (value instanceof Array) {
+				let previous = this.previous_value instanceof Array ? this.previous_value : [0, 0];
+				moves.push([axis, axis_number, value[0] - previous[0]], [second_axis, second_axis_number, value[1] - previous[1]]);
 			} else {
-				origin[axis_number] += difference;
+				moves.push([axis, axis_number, difference]);
+			}
+
+			for (let [move_axis, move_axis_number, move_difference] of moves) {
+				if (!move_difference) continue;
+				if (transform_space == 0) {
+					let vec = new THREE.Vector3();
+					var rotation = new THREE.Quaternion();
+					vec[move_axis] = move_difference;
+					Transformer.rotation_object.mesh.parent.getWorldQuaternion(rotation);
+					vec.applyQuaternion(rotation.invert());
+					origin.V3_add(vec.x, vec.y, vec.z);
+
+				} else if (transform_space == 2) {
+					let vec = new THREE.Vector3();
+					var rotation = new THREE.Quaternion();
+					rotation.copy(Transformer.rotation_object.mesh.quaternion);
+					vec[move_axis] = move_difference;
+					vec.applyQuaternion(rotation);
+					origin.V3_add(vec.x, vec.y, vec.z);
+
+				} else {
+					origin[move_axis_number] += move_difference;
+				}
 			}
 			
 			let elements_to_update = Outliner.selected.slice();

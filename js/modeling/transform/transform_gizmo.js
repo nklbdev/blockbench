@@ -426,8 +426,8 @@ import { TransformerModule } from "./transform_modules";
 		}
 		update(rotation, eye) {
 			super.update(rotation, eye);
-			// Only the move tool in edit mode can move along two axes so far
-			let available = TransformerModule.active?.id === 'edit' && Toolbox.selected.id === 'move_tool';
+			// Only the move and pivot tools of the edit module can move along two axes so far
+			let available = TransformerModule.active?.id === 'edit' && (Toolbox.selected.id === 'move_tool' || Toolbox.selected.id === 'pivot_tool');
 			for (let group of [this.handles, this.pickers]) {
 				for (let child of group.children) {
 					if (child.name === 'XY' || child.name === 'YZ' || child.name === 'XZ') child.visible = available;
