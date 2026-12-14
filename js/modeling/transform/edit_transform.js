@@ -209,8 +209,13 @@ new TransformerModule('edit', {
 			
 		} else if (tool_id === 'resize_tool') {
 			var snap_factor = canvasGridSize(event.shiftKey || Pressing.overrides.shift, event.ctrlOrCmd || Pressing.overrides.ctrl)
-			// Plane handle: a value per axis, each snapped on its own, like for the move tool
+			// Plane handle: a value per axis, each snapped on its own, like for the move tool.
+			// With Alt both axes get the same value: the drag projected onto the diagonal of the plane.
 			if (second_axis) {
+				if ((event.altKey || Pressing.overrides.alt) && BarItems.swap_tools.keybind.key != 18) {
+					let uniform_value = Math.round( (point[axis] + point[second_axis]) / 2 / snap_factor ) * snap_factor;
+					return [uniform_value, uniform_value];
+				}
 				return [axis, second_axis].map(a => Math.round( point[a] / snap_factor ) * snap_factor);
 			}
 			let move_value = point[axis];
