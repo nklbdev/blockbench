@@ -208,12 +208,11 @@ new TransformerModule('edit', {
 			return Math.round( point[axis] / snap_factor ) * snap_factor;
 			
 		} else if (tool_id === 'resize_tool') {
-			if (second_axis) {
-				if (axis == 'y') {axis = 'z';} else
-				if (second_axis == 'y') {axis = 'y';} else
-				if (second_axis == 'z') {axis = 'x';}
-			}
 			var snap_factor = canvasGridSize(event.shiftKey || Pressing.overrides.shift, event.ctrlOrCmd || Pressing.overrides.ctrl)
+			// Plane handle: a value per axis, each snapped on its own, like for the move tool
+			if (second_axis) {
+				return [axis, second_axis].map(a => Math.round( point[a] / snap_factor ) * snap_factor);
+			}
 			let move_value = point[axis];
 			if (axis == 'e') move_value = point.length() * Math.sign(point.y||point.x);
 			move_value = Math.round( move_value / snap_factor ) * snap_factor;
@@ -296,7 +295,7 @@ new TransformerModule('edit', {
 	onMove(context) {
 		let {axis, axis_number, value, second_axis, second_axis_number} = context;
 		let tool_id = Toolbox.selected.id;
-		// Two values come only from plane handles, which only the move tool shows
+		// Two values come only from plane handles of the move and resize tools
 		var difference = value instanceof Array ? 0 : value - (this.previous_value||0)
 		
 		if (tool_id === 'move_tool') {
@@ -347,12 +346,12 @@ new TransformerModule('edit', {
 						obj.resize(value, axis_number, context.direction == -1, null, bidirectional);
 
 					} else {
-						obj.resize(value, axis_number, false, null, true);
-						obj.resize(value, second_axis_number, false, null, true);
+						obj.resize(value[0], axis_number, false, null, true);
+						obj.resize(value[1], second_axis_number, false, null, true);
 					}
 				}
 			})
-			displayDistance(value * context.direction);
+			displayDistance(value instanceof Array ? value : value * context.direction);
 			updateSelection()
 
 		} else if (tool_id === 'stretch_tool') {
