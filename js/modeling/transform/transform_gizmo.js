@@ -533,20 +533,23 @@ import { TransformerModule } from "./transform_modules";
 				var tempMatrix = new THREE.Matrix4();
 				eye.applyMatrix4( tempMatrix.copy( tempMatrix.extractRotation( this.planes[ "XY" ].matrixWorld ) ).invert() );
 
-				if ( axis === "X" || axis === "NX" || axis == 'XZ' ) {
+				if ( axis === "X" || axis === "NX" ) {
 
 					this.activePlane = this.planes[ "XY" ];
 					if ( Math.abs( eye.y ) > Math.abs( eye.z ) ) this.activePlane = this.planes[ "XZ" ];
 				}
-				if ( axis === "Y" || axis === "NY" || axis == 'YZ' ) {
+				if ( axis === "Y" || axis === "NY" ) {
 
 					this.activePlane = this.planes[ "XY" ];
 					if ( Math.abs( eye.x ) > Math.abs( eye.z ) ) this.activePlane = this.planes[ "YZ" ];
 				}
-				if ( axis === "Z" || axis === "NZ" || axis == 'YZ' ) {
+				if ( axis === "Z" || axis === "NZ" ) {
 
 					this.activePlane = this.planes[ "XZ" ];
 					if ( Math.abs( eye.x ) > Math.abs( eye.y ) ) this.activePlane = this.planes[ "YZ" ];
+				}
+				if ( axis === "XY" || axis === "YZ" || axis === "XZ" ) {
+					this.activePlane = this.planes[ axis ];
 				}
 				if ( axis === "E" ) {
 
